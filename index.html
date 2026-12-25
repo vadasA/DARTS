@@ -1,0 +1,918 @@
+
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Darts Scoreboard</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 20px;
+    background: #10141d;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+.container { max-width: 1000px; margin: auto; }
+
+h1 {
+    text-align: center;
+    color: #00e676;
+    font-size: 36px;
+}
+
+h2 { color: #00e676; }
+
+.panel {
+    background: #1d2735;
+    padding: 20px;
+    border-radius: 15px;
+    margin-bottom: 20px;
+}
+
+input, select {
+    background: #303d50;
+    color: white;
+    border: 1px solid #536176;
+    padding: 13px;
+    border-radius: 8px;
+    font-size: 18px;
+    width: 100%;
+    margin: 5px 0;
+}
+
+button {
+    border: none;
+    padding: 13px 18px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    margin: 4px;
+    background: #00c853;
+    color: #07130b;
+}
+
+button:hover { filter: brightness(1.15); }
+
+.delete { background: #e53935; color: white; }
+.secondary { background: #52647a; color: white; }
+
+.players {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(150px,1fr));
+    gap: 12px;
+    margin-top: 15px;
+}
+
+.player-card {
+    background: #303d50;
+    padding: 15px;
+    border-radius: 12px;
+    text-align: center;
+    border: 2px solid transparent;
+}
+
+.active { border-color: #00e676; }
+
+.score {
+    font-size: 38px;
+    font-weight: bold;
+    color: #00e676;
+    margin: 10px 0;
+}
+
+.hidden { display: none !important; }
+
+.current {
+    text-align: center;
+    font-size: 25px;
+    color: #00e676;
+}
+
+#message {
+    text-align: center;
+    font-size: 25px;
+    color: #00e676;
+    font-weight: bold;
+}
+
+.dart-inputs {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.dart-inputs input {
+    text-align: center;
+    font-size: 28px;
+    font-weight: bold;
+    height: 75px;
+    text-transform: uppercase;
+}
+
+.dart-inputs input:focus {
+    border: 2px solid #00e676;
+    outline: none;
+    box-shadow: 0 0 8px #00e67666;
+}
+
+.dart-inputs label {
+    display: block;
+    text-align: center;
+    font-weight: bold;
+}
+
+.turn-total {
+    text-align: center;
+    font-size: 25px;
+    color: #00e676;
+    font-weight: bold;
+    margin: 20px 0;
+}
+
+.undo-button {
+    background: #e69b25;
+    color: #171008;
+    width: 100%;
+    margin-top: 12px;
+    font-size: 17px;
+}
+
+.submit-button {
+    width: 100%;
+    font-size: 18px;
+}
+
+.hint {
+    color: #b7c5d6;
+    line-height: 1.7;
+    font-size: 14px;
+}
+
+.history {
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.history div {
+    padding: 12px;
+    border-bottom: 1px solid #465366;
+}
+
+.cricket-status {
+    font-size: 12px;
+    line-height: 2;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+}
+
+@media(max-width:550px) {
+    body { padding: 10px; }
+    h1 { font-size: 28px; }
+    .dart-inputs { gap: 6px; }
+    .dart-inputs input {
+        font-size: 23px;
+        padding: 8px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🎯 DARTS SCOREBOARD</h1>
+
+<div class="panel">
+    <h2>👥 Játékosok</h2>
+
+    <input id="playerName" placeholder="Játékos neve...">
+
+    <button onclick="addPlayer()">+ Játékos hozzáadása</button>
+
+    <div class="players" id="playerList"></div>
+</div>
+
+<div class="panel">
+    <h2>🎮 Játékmód</h2>
+
+    <label>Játéktípus</label>
+
+    <select id="gameType">
+        <option value="301">301</option>
+        <option value="501" selected>501</option>
+        <option value="701">701</option>
+        <option value="1001">1001</option>
+        <option value="cricket">Cricket</option>
+    </select>
+
+    <label>Kiszállás</label>
+
+    <select id="checkout">
+        <option value="double">Double Out</option>
+        <option value="straight">Straight Out</option>
+    </select>
+
+    <button onclick="prepareGame()">🚀 Játék indítása</button>
+</div>
+
+<div class="panel hidden" id="bullPanel">
+
+    <h2>🎯 Kezdődobás</h2>
+
+    <p>Ki dobott közelebb a bullhoz?</p>
+
+    <select id="bullWinner"></select>
+
+    <button onclick="confirmBull()">Játék indítása</button>
+
+</div>
+
+<div class="panel hidden" id="gamePanel">
+
+    <h2>📊 Eredmények</h2>
+
+    <div class="players" id="scoreBoard"></div>
+
+    <h2 class="current" id="currentPlayer"></h2>
+
+    <div id="throwPanel">
+
+        <h2>🎯 Dobások</h2>
+
+        <p>Írd be a dobásokat a szorzóval együtt!</p>
+
+        <div class="hint">
+            T20 = tripla 20 (60 pont)<br>
+            D16 = dupla 16 (32 pont)<br>
+            S20 vagy 20 = szimpla 20 (20 pont)<br>
+            BULL = 25 pont | DBULL = 50 pont | 0 = mellé
+        </div>
+
+        <div class="dart-inputs">
+
+            <div>
+                <label>1. DOBÁS</label>
+                <input type="text"
+                    id="dart1"
+                    placeholder="T20"
+                    autocomplete="off"
+                    spellcheck="false">
+            </div>
+
+            <div>
+                <label>2. DOBÁS</label>
+                <input type="text"
+                    id="dart2"
+                    placeholder="D16"
+                    autocomplete="off"
+                    spellcheck="false">
+            </div>
+
+            <div>
+                <label>3. DOBÁS</label>
+                <input type="text"
+                    id="dart3"
+                    placeholder="1"
+                    autocomplete="off"
+                    spellcheck="false">
+            </div>
+
+        </div>
+
+        <div class="turn-total" id="turnTotal">
+            Összesen: 0 pont
+        </div>
+
+        <button class="submit-button" onclick="submitThrow()">
+            ✓ Dobás rögzítése
+        </button>
+
+        <button class="undo-button" onclick="undoLastTurn()">
+            ↩ ELŐZŐ DOBÁS VISSZAVONÁSA
+        </button>
+
+    </div>
+
+    <p id="message"></p>
+
+    <h2>📜 Dobási előzmények</h2>
+
+    <div class="history" id="history"></div>
+
+    <button onclick="prepareGame()">🔄 Új játék</button>
+
+</div>
+
+</div>
+
+<script>
+
+// ALAPVÁLTOZÓK
+
+let players = [];
+let current = 0;
+
+let startingScore = 501;
+let gameMode = "501";
+let checkoutMode = "double";
+
+let gameOver = false;
+let history = [];
+let undoStack = [];
+
+
+// JÁTÉKOS HOZZÁADÁSA
+
+function addPlayer() {
+
+    const input = document.getElementById("playerName");
+    const name = input.value.trim();
+
+    if (!name) {
+        alert("Írd be a játékos nevét!");
+        return;
+    }
+
+    if (!document.getElementById("gamePanel").classList.contains("hidden")) {
+        alert("Játék közben nem lehet játékost hozzáadni!");
+        return;
+    }
+
+    players.push({
+        name: name,
+        score: 0,
+        marks: {}
+    });
+
+    input.value = "";
+    renderPlayers();
+}
+
+
+// JÁTÉKOS TÖRLÉSE
+
+function removePlayer(index) {
+
+    players.splice(index, 1);
+    renderPlayers();
+
+}
+
+
+// JÁTÉKOSOK MEGJELENÍTÉSE
+
+function renderPlayers() {
+
+    const list = document.getElementById("playerList");
+    list.innerHTML = "";
+
+    players.forEach((player, index) => {
+
+        const card = document.createElement("div");
+        card.className = "player-card";
+
+        const name = document.createElement("strong");
+        name.textContent = player.name;
+
+        const remove = document.createElement("button");
+        remove.className = "delete";
+        remove.textContent = "Törlés";
+        remove.onclick = () => removePlayer(index);
+
+        card.appendChild(name);
+        card.appendChild(document.createElement("br"));
+        card.appendChild(remove);
+
+        list.appendChild(card);
+
+    });
+
+}
+
+
+// DOBÁS FELDOLGOZÁSA
+
+function parseDart(input) {
+
+    const value = input.trim().toUpperCase();
+
+    if (value === "0" || value === "MISS") {
+        return {
+            label: "MISS",
+            value: 0,
+            target: 0,
+            multiplier: 0,
+            isDouble: false
+        };
+    }
+
+    if (value === "BULL" || value === "SB" || value === "25") {
+        return {
+            label: "BULL",
+            value: 25,
+            target: 25,
+            multiplier: 1,
+            isDouble: false
+        };
+    }
+
+    if (value === "DBULL" || value === "DB" || value === "50") {
+        return {
+            label: "DBULL",
+            value: 50,
+            target: 25,
+            multiplier: 2,
+            isDouble: true
+        };
+    }
+
+    const match = value.match(/^([SDT]?)([0-9]{1,2})$/);
+
+    if (!match) return null;
+
+    const type = match[1] || "S";
+    const number = Number(match[2]);
+
+    if (number < 1 || number > 20) return null;
+
+    const multiplier = {
+        S: 1,
+        D: 2,
+        T: 3
+    }[type];
+
+    return {
+        label: type + number,
+        value: number * multiplier,
+        target: number,
+        multiplier: multiplier,
+        isDouble: type === "D"
+    };
+
+}
+
+
+// JÁTÉK ELŐKÉSZÍTÉSE
+
+function prepareGame() {
+
+    if (players.length < 1) {
+        alert("Adj hozzá legalább egy játékost!");
+        return;
+    }
+
+    gameMode = document.getElementById("gameType").value;
+    checkoutMode = document.getElementById("checkout").value;
+
+    startingScore = gameMode === "cricket"
+        ? 0
+        : Number(gameMode);
+
+    players.forEach(player => {
+        player.score = startingScore;
+        player.marks = {};
+    });
+
+    current = 0;
+    gameOver = false;
+    history = [];
+    undoStack = [];
+
+    clearInputs();
+
+    document.getElementById("gamePanel").classList.add("hidden");
+    document.getElementById("bullPanel").classList.remove("hidden");
+
+    const select = document.getElementById("bullWinner");
+
+    select.innerHTML = "";
+
+    players.forEach((player, index) => {
+
+        const option = document.createElement("option");
+
+        option.value = index;
+        option.textContent = player.name;
+
+        select.appendChild(option);
+
+    });
+
+}
+
+
+// BULL KEZDŐDOBÁS
+
+function confirmBull() {
+
+    current = Number(document.getElementById("bullWinner").value);
+
+    document.getElementById("bullPanel").classList.add("hidden");
+    document.getElementById("gamePanel").classList.remove("hidden");
+    document.getElementById("throwPanel").classList.remove("hidden");
+
+    document.getElementById("message").textContent = "";
+
+    clearInputs();
+    renderGame();
+
+    document.getElementById("dart1").focus();
+
+}
+
+
+// MEZŐK TÖRLÉSE
+
+function clearInputs() {
+
+    document.getElementById("dart1").value = "";
+    document.getElementById("dart2").value = "";
+    document.getElementById("dart3").value = "";
+
+    updateTotal();
+
+}
+
+
+// ENTER KEZELÉSE
+
+const dartInputs = [
+    document.getElementById("dart1"),
+    document.getElementById("dart2"),
+    document.getElementById("dart3")
+];
+
+dartInputs.forEach((input, index) => {
+
+    input.addEventListener("keydown", function(event) {
+
+        if (event.key === "Enter") {
+
+            event.preventDefault();
+
+            if (index < 2) {
+
+                dartInputs[index + 1].focus();
+                dartInputs[index + 1].select();
+
+            } else {
+
+                submitThrow();
+
+            }
+
+        }
+
+    });
+
+    input.addEventListener("input", updateTotal);
+
+});
+
+
+// PONTSZÁM ELŐNÉZET
+
+function updateTotal() {
+
+    let total = 0;
+    let valid = true;
+
+    dartInputs.forEach(input => {
+
+        if (input.value.trim() === "") return;
+
+        const dart = parseDart(input.value);
+
+        if (!dart) {
+            valid = false;
+        } else {
+            total += dart.value;
+        }
+
+    });
+
+    document.getElementById("turnTotal").textContent =
+        valid
+            ? "Összesen: " + total + " pont"
+            : "Hibás dobás!";
+
+}
+
+
+// VISSZAVONÁSI ÁLLAPOT MENTÉSE
+
+function saveUndoState() {
+
+    undoStack.push({
+        players: JSON.parse(JSON.stringify(players)),
+        current: current,
+        history: [...history],
+        gameOver: gameOver
+    });
+
+}
+
+
+// ELŐZŐ KÖR VISSZAVONÁSA
+
+function undoLastTurn() {
+
+    if (undoStack.length === 0) {
+        alert("Nincs visszavonható dobás!");
+        return;
+    }
+
+    const previous = undoStack.pop();
+
+    players = previous.players;
+    current = previous.current;
+    history = previous.history;
+    gameOver = previous.gameOver;
+
+    document.getElementById("message").textContent = "";
+
+    document.getElementById("throwPanel").classList.remove("hidden");
+
+    clearInputs();
+
+    renderPlayers();
+    renderGame();
+
+    document.getElementById("dart1").focus();
+
+}
+
+
+// DOBÁS RÖGZÍTÉSE
+
+function submitThrow() {
+
+    if (gameOver) return;
+
+    const darts = dartInputs.map(input => {
+
+        return parseDart(input.value);
+
+    });
+
+    if (darts.some(dart => dart === null)) {
+
+        alert("Ellenőrizd a dobásokat! Például: T20, D16, 20, BULL vagy 0.");
+        return;
+
+    }
+
+    const player = players[current];
+
+    const total = darts.reduce((sum, dart) => sum + dart.value, 0);
+
+    const labels = darts.map(dart => dart.label).join(" + ");
+
+    saveUndoState();
+
+    if (gameMode === "cricket") {
+
+        submitCricket(player, darts);
+
+    } else {
+
+        const newScore = player.score - total;
+
+        const lastDart = darts[2];
+
+        const checkout = checkoutMode === "straight"
+            ? newScore === 0
+            : newScore === 0 && lastDart.isDouble;
+
+        const bust =
+            newScore < 0 ||
+            (checkoutMode === "double" && newScore === 1) ||
+            (newScore === 0 && !checkout);
+
+        if (bust) {
+
+            history.unshift(
+                player.name + ": " + labels +
+                " = " + total + " | BUST!"
+            );
+
+        } else {
+
+            player.score = newScore;
+
+            history.unshift(
+                player.name + ": " + labels +
+                " = " + total +
+                " | Maradék: " + newScore
+            );
+
+            if (newScore === 0) {
+
+                gameOver = true;
+
+                document.getElementById("message").textContent =
+                    "🏆 " + player.name + " NYERT!";
+
+                document.getElementById("throwPanel").classList.add("hidden");
+
+            }
+
+        }
+
+    }
+
+    clearInputs();
+
+    if (!gameOver) {
+        current = (current + 1) % players.length;
+    }
+
+    renderGame();
+
+    if (!gameOver) {
+        document.getElementById("dart1").focus();
+    }
+
+}
+
+
+// CRICKET CÉLOK
+
+function cricketTargets() {
+    return [15, 16, 17, 18, 19, 20, 25];
+}
+
+
+// CRICKET DOBÁSOK
+
+function submitCricket(player, darts) {
+
+    darts.forEach(dart => {
+
+        const target = dart.target;
+
+        if (!cricketTargets().includes(target)) return;
+
+        const oldMarks = player.marks[target] || 0;
+        const newMarks = oldMarks + dart.multiplier;
+
+        const excess = Math.max(0, newMarks - 3);
+
+        const opponentOpen = players.some((other, index) =>
+            index !== current &&
+            (other.marks[target] || 0) < 3
+        );
+
+        if (excess > 0 && opponentOpen) {
+            player.score += excess * target;
+        }
+
+        player.marks[target] = Math.min(3, newMarks);
+
+    });
+
+    const won = cricketTargets().every(target =>
+        (player.marks[target] || 0) >= 3
+    );
+
+    const highestScore = players.every((other, index) =>
+        index === current ||
+        player.score >= other.score
+    );
+
+    history.unshift(
+        player.name + ": Cricket | " +
+        darts.map(d => d.label).join(" + ")
+    );
+
+    if (won && highestScore) {
+
+        gameOver = true;
+
+        document.getElementById("message").textContent =
+            "🏆 " + player.name + " NYERT!";
+
+        document.getElementById("throwPanel").classList.add("hidden");
+
+    }
+
+}
+
+
+// EREDMÉNYTÁBLA
+
+function renderGame() {
+
+    const board = document.getElementById("scoreBoard");
+
+    board.innerHTML = "";
+
+    players.forEach((player, index) => {
+
+        const card = document.createElement("div");
+
+        card.className = "player-card";
+
+        if (index === current) {
+            card.classList.add("active");
+        }
+
+        const name = document.createElement("strong");
+        name.textContent = player.name;
+
+        const score = document.createElement("div");
+        score.className = "score";
+        score.textContent = player.score;
+
+        card.appendChild(name);
+        card.appendChild(score);
+
+        if (gameMode === "cricket") {
+
+            const status = document.createElement("div");
+            status.className = "cricket-status";
+            status.textContent = cricketStatus(player);
+
+            card.appendChild(status);
+
+        }
+
+        board.appendChild(card);
+
+    });
+
+    document.getElementById("currentPlayer").textContent =
+        gameOver
+            ? "Játék vége"
+            : "🎯 " + players[current].name + " következik!";
+
+    renderHistory();
+
+}
+
+
+// CRICKET ÁLLAPOT
+
+function cricketStatus(player) {
+
+    return cricketTargets().map(target => {
+
+        const marks = player.marks[target] || 0;
+
+        return target + ": " +
+            "●".repeat(marks) +
+            "○".repeat(3 - marks);
+
+    }).join(" | ");
+
+}
+
+
+// ELŐZMÉNYEK
+
+function renderHistory() {
+
+    const box = document.getElementById("history");
+
+    box.innerHTML = "";
+
+    history.forEach(item => {
+
+        const div = document.createElement("div");
+
+        div.textContent = item;
+
+        box.appendChild(div);
+
+    });
+
+}
+
+
+// ENTER JÁTÉKOS HOZZÁADÁSA
+
+document.getElementById("playerName").addEventListener("keydown", function(event) {
+
+    if (event.key === "Enter") {
+        addPlayer();
+    }
+
+});
+
+
+// INDULÁS
+
+renderPlayers();
+
+</script>
+
+</body>
+</html>
